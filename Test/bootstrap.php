@@ -1191,15 +1191,31 @@ if (!class_exists(\Magento\Review\Model\ReviewFactory::class)) {
     ');
 }
 
+if (!class_exists(\Magento\Review\Model\ResourceModel\Rating\Collection::class)) {
+    // Mirrors the real signatures: load() has only optional arguments and the collection
+    // is iterated through getIterator().
+    eval('
+        namespace Magento\Review\Model\ResourceModel\Rating;
+        class Collection implements \IteratorAggregate {
+            public function addEntityFilter($entity) { return $this; }
+            public function setPositionOrder($dir = "ASC") { return $this; }
+            public function load($printQuery = false, $logQuery = false) { return $this; }
+            public function getIterator(): \Traversable { return new \ArrayIterator([]); }
+        }
+    ');
+}
+
 if (!class_exists(\Magento\Review\Model\Rating::class)) {
+    // load() keeps AbstractModel's signature ($modelId is required) so a test that treats a
+    // Rating as its own collection fails here as well, not only against real Magento.
     eval('
         namespace Magento\Review\Model;
         class Rating {
             protected array $_data = [];
             public function setData($key, $value = null): self { $this->_data[$key] = $value; return $this; }
             public function getData($key = "") { return $this->_data[$key] ?? null; }
-            public function getResourceCollection() { return $this; }
-            public function load(): array { return []; }
+            public function getResourceCollection() { return new ResourceModel\Rating\Collection(); }
+            public function load($modelId, $field = null): self { return $this; }
             public function addOptionVote($optionId, $productId): self { return $this; }
             public function getOptions(): array { $o = $this->getData("options"); return $o ?: []; }
         }
