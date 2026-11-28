@@ -85,8 +85,9 @@ final class NewEntityTypesSmokeTest extends TestCase
     {
         $om = Bootstrap::getObjectManager();
         $runner = $om->create(GenerateRunner::class);
+        // Simple products only: see SeedCommandSmokeTest for why the subtype pick is not reproducible here.
         $config = new GenerateRunConfig(
-            counts: ['customer' => 3, 'product' => 5, 'wishlist' => 3],
+            counts: ['customer' => 3, 'product.simple' => 5, 'wishlist' => 3],
             locale: 'en_US',
             seed: 7,
             fresh: false,

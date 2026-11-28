@@ -16,6 +16,11 @@ use Symfony\Component\Console\Tester\CommandTester;
  * End-to-end smoke test: spins the db:seed command against a real Magento
  * install, verifies exit 0, and checks row counts grew as expected.
  *
+ * Products are generated as `product.simple`: the weighted subtype pick is not
+ * reproducible in a full Magento install (core code draws from the same
+ * mt_rand() state as Faker, e.g. once per stored product image), and a vanilla
+ * install cannot build every subtype (configurable needs color/size options).
+ *
  * @magentoDbIsolation enabled
  * @magentoAppIsolation enabled
  */
@@ -36,7 +41,7 @@ final class SeedCommandSmokeTest extends TestCase
         $tester = new CommandTester($command);
 
         $exitCode = $tester->execute([
-            '--generate' => 'customer:5,product:5',
+            '--generate' => 'customer:5,product.simple:5',
             '--seed' => '42',
         ]);
 
@@ -57,7 +62,7 @@ final class SeedCommandSmokeTest extends TestCase
         self::assertGreaterThanOrEqual(
             $productsBefore + 5,
             $productsAfter,
-            'Expected at least 5 new products from --generate=product:5'
+            'Expected at least 5 new products from --generate=product.simple:5'
         );
     }
 }
