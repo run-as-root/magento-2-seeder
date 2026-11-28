@@ -15,20 +15,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: supported-version
-        uses: graycoreio/github-actions-magento2/supported-version@v6.0.0
+        uses: graycoreio/github-actions-magento2/supported-version@v9.1.0
         with:
           include_services: true
           # 2.4.6 excluded: magento/framework pins symfony/console ^5.4,
           # which conflicts with laravel/prompts ^0.3 (needs ^6.2+).
           kind: custom
-          custom_versions: "magento/project-community-edition:2.4.7-p9,magento/project-community-edition:2.4.8-p4"
+          custom_versions: "magento/project-community-edition:2.4.7-p10,magento/project-community-edition:2.4.8-p5"
 
   check-extension:
     name: MageCheck
     needs: compute_matrix
-    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@v6.0.0
+    # v9.1.0 pins its internal actions (v6.0.0 pulled setup-magento@main) and mirrors the
+    # path repository instead of symlinking the checkout that now also holds _ghamagento/.
+    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@v9.1.0
     with:
       matrix: ${{ needs.compute_matrix.outputs.matrix }}
+      fail-fast: false
 
   phpstan:
     name: PHPStan
