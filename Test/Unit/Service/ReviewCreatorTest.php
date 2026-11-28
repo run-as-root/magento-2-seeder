@@ -10,6 +10,7 @@ use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
 use Magento\Review\Model\Rating;
 use Magento\Review\Model\RatingFactory;
+use Magento\Review\Model\ResourceModel\Rating\Collection as RatingCollection;
 use Magento\Review\Model\Review;
 use Magento\Review\Model\ReviewFactory;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -135,14 +136,8 @@ final class ReviewCreatorTest extends TestCase
             ->with(40, 123)
             ->willReturnSelf();
 
-        // Rating used as the collection — iterable via load() returning array of rating objects.
-        $collection = $this->buildRatingMock();
-        $collection->method('addEntityFilter')->willReturnSelf();
-        $collection->method('setPositionOrder')->willReturnSelf();
-        $collection->method('load')->willReturn([$ratingObj]);
-
         $rating = $this->buildRatingMock();
-        $rating->method('getResourceCollection')->willReturn($collection);
+        $rating->method('getResourceCollection')->willReturn($this->buildRatingCollectionMock([$ratingObj]));
 
         $ratingFactory = $this->createMock(RatingFactory::class);
         $ratingFactory->method('create')->willReturn($rating);
@@ -277,13 +272,9 @@ final class ReviewCreatorTest extends TestCase
         $value = $buildRatingObj(200);
         $quality = $buildRatingObj(300);
 
-        $collection = $this->buildRatingMock();
-        $collection->method('addEntityFilter')->willReturnSelf();
-        $collection->method('setPositionOrder')->willReturnSelf();
-        $collection->method('load')->willReturn([$price, $value, $quality]);
-
         $rating = $this->buildRatingMock();
-        $rating->method('getResourceCollection')->willReturn($collection);
+        $rating->method('getResourceCollection')
+            ->willReturn($this->buildRatingCollectionMock([$price, $value, $quality]));
 
         $ratingFactory = $this->createMock(RatingFactory::class);
         $ratingFactory->method('create')->willReturn($rating);
@@ -325,13 +316,8 @@ final class ReviewCreatorTest extends TestCase
         $working->expects($this->once())->method('setReviewId')->with(555)->willReturnSelf();
         $working->expects($this->once())->method('addOptionVote')->willReturnSelf();
 
-        $collection = $this->buildRatingMock();
-        $collection->method('addEntityFilter')->willReturnSelf();
-        $collection->method('setPositionOrder')->willReturnSelf();
-        $collection->method('load')->willReturn([$broken, $working]);
-
         $rating = $this->buildRatingMock();
-        $rating->method('getResourceCollection')->willReturn($collection);
+        $rating->method('getResourceCollection')->willReturn($this->buildRatingCollectionMock([$broken, $working]));
 
         $ratingFactory = $this->createMock(RatingFactory::class);
         $ratingFactory->method('create')->willReturn($rating);
@@ -451,23 +437,42 @@ final class ReviewCreatorTest extends TestCase
 
     private function buildRatingWithNoOptions(): Rating
     {
-        $collection = $this->buildRatingMock();
-        $collection->method('addEntityFilter')->willReturnSelf();
-        $collection->method('setPositionOrder')->willReturnSelf();
-        $collection->method('load')->willReturn([]);
-
         $rating = $this->buildRatingMock();
-        $rating->method('getResourceCollection')->willReturn($collection);
+        $rating->method('getResourceCollection')->willReturn($this->buildRatingCollectionMock([]));
 
         return $rating;
     }
 
+    /**
+     * setReviewId is handled by DataObject::__call in real Magento, so it has to be declared via addMethods().
+     */
     private function buildRatingMock(): Rating&MockObject
     {
         return $this->getMockBuilder(Rating::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['getResourceCollection', 'load', 'addOptionVote'])
-            ->addMethods(['setPositionOrder', 'addEntityFilter', 'setReviewId'])
+            ->onlyMethods(['getResourceCollection', 'addOptionVote'])
+            ->addMethods(['setReviewId'])
             ->getMock();
+    }
+
+    /**
+     * Rating::getResourceCollection() returns the rating resource collection, not another Rating:
+     * its load() takes no required arguments (Rating::load() needs $modelId) and it is iterated
+     * through getIterator().
+     *
+     * @param Rating[] $ratings
+     */
+    private function buildRatingCollectionMock(array $ratings): RatingCollection&MockObject
+    {
+        $collection = $this->getMockBuilder(RatingCollection::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['addEntityFilter', 'setPositionOrder', 'load', 'getIterator'])
+            ->getMock();
+        $collection->method('addEntityFilter')->with('product')->willReturnSelf();
+        $collection->method('setPositionOrder')->willReturnSelf();
+        $collection->method('load')->willReturnSelf();
+        $collection->method('getIterator')->willReturn(new \ArrayIterator($ratings));
+
+        return $collection;
     }
 }
