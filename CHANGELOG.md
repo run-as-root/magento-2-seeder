@@ -5,6 +5,19 @@ All notable changes to `runasroot/module-seeder` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-11-30
+
+### Fixed
+
+- Cart rules with free shipping use `Magento\OfflineShipping\Model\SalesRule\Rule::FREE_SHIPPING_ITEM`; the constant does not exist on `Magento\SalesRule\Model\Rule`, so seeding such a rule failed.
+- Configurable products link their children one by one via `addChild()` instead of `setChildren()`.
+- Wishlists are assigned to customers in sequence, so each wishlist lands on a distinct customer while customers are left.
+- `magento/module-offline-shipping` / `Magento_OfflineShipping` is declared as a dependency.
+
+### Changed
+
+- Unit tests run against real Magento classes; CI runs unit and integration tests on Magento 2.4.7-p10 and 2.4.8-p5.
+
 ## [1.4.0] - 2026-04-22
 
 ### Added
