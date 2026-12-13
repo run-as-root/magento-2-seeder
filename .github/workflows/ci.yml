@@ -1,10 +1,14 @@
-name: CI
+name: Check Extension
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   compute_matrix:
@@ -13,22 +17,20 @@ jobs:
     outputs:
       matrix: ${{ steps.supported-version.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
       - id: supported-version
-        uses: graycoreio/github-actions-magento2/supported-version@v9.1.0
+        uses: graycoreio/github-actions-magento2/supported-version@v9.4.1
         with:
           include_services: true
+          # 2.4.9 ships PHPUnit 12, which removed MockBuilder::addMethods used by the unit suite.
           # 2.4.6 excluded: magento/framework pins symfony/console ^5.4,
           # which conflicts with laravel/prompts ^0.3 (needs ^6.2+).
           kind: custom
           custom_versions: "magento/project-community-edition:2.4.7-p10,magento/project-community-edition:2.4.8-p5"
 
   check-extension:
-    name: MageCheck
+    name: Check Extension
     needs: compute_matrix
-    # v9.1.0 pins its internal actions (v6.0.0 pulled setup-magento@main) and mirrors the
-    # path repository instead of symlinking the checkout that now also holds _ghamagento/.
-    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@v9.1.0
+    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@v9.4.1
     with:
       matrix: ${{ needs.compute_matrix.outputs.matrix }}
       fail-fast: false
@@ -37,14 +39,14 @@ jobs:
     name: PHPStan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           coverage: none
           tools: composer:v2
       - name: Cache Composer dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: vendor
           key: composer-phpstan-${{ hashFiles('composer.json') }}
@@ -59,14 +61,14 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           coverage: pcov
           tools: composer:v2
       - name: Cache Composer dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: vendor
           key: composer-coverage-${{ hashFiles('composer.json') }}
@@ -80,7 +82,7 @@ jobs:
         with:
           file: coverage.xml
       - name: Upload clover artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-clover
           path: coverage.xml
