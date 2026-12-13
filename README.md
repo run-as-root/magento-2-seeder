@@ -1,11 +1,16 @@
 # Magento 2 Database Seeder
 
-[![CI](https://github.com/run-as-root/magento-2-seeder/actions/workflows/ci.yml/badge.svg)](https://github.com/run-as-root/magento-2-seeder/actions/workflows/ci.yml)
+<p>
+  <picture>
+    <source media="(prefers-reduced-motion: no-preference)" srcset="docs/images/seeder-hero.svg">
+    <img src="docs/images/seeder-hero.png" alt="The run_as_root db:seed command populates a Magento database with customers and products" width="1280">
+  </picture>
+</p>
+
+[![Check Extension](https://github.com/run-as-root/magento-2-seeder/actions/workflows/ci.yml/badge.svg)](https://github.com/run-as-root/magento-2-seeder/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Laravel-style database seeding for Magento 2 / Mage-OS. Define simple PHP / JSON / YAML files (or use the built-in Faker generators), run `bin/magento db:seed`, populate your dev environment with realistic products, categories, customers, orders, CMS content, reviews, cart rules, wishlists, and newsletter subscribers.
-
-![db:seed --generate=order:10 --fresh](docs/demo/seed-orders.gif)
 
 ## Installation
 
@@ -19,6 +24,8 @@ bin/magento setup:upgrade
 
 1. Scaffold a seeder: `bin/magento db:seed:make`
 2. Run `bin/magento db:seed`
+
+![Generating ten sample orders with db:seed](docs/demo/seed-orders.gif)
 
 ## Usage
 
