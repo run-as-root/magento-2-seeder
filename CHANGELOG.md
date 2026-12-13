@@ -5,6 +5,25 @@ All notable changes to `runasroot/module-seeder` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-13
+
+### Upgrade
+
+Run `bin/magento setup:upgrade` to create the tracking table. Run-specific cleanup applies only to records generated after the upgrade. The module now declares `Magento_Review` as a dependency.
+
+### Added
+
+- Use `db:seed --generate=order:8 --fresh --dry-run` to inspect requested counts, dependencies and the rows targeted by cleanup without changing data.
+- Use `db:seed:status --format=json` to compare generated counts with database totals, including cart rules, wishlists and subscribers. Pass `--run=RUN_ID` to inspect one run.
+- Use `db:seed:clean --run=RUN_ID --dry-run` to preview cleanup for a single run. Omit `--dry-run` to remove its tracked records. The existing `--fresh` option can still delete unseeded data.
+
+### Fixed
+
+- Invalid counts, unknown types and unsupported subtypes now fail before cleanup. Invalid seeder files stop discovery when using `--fresh` or `--stop-on-error`.
+- `--stop-on-error` stops subsequent generators. Counts and the registry now reflect committed records after a batch rollback.
+- Orders and wishlists now resolve the category dependency of generated simple products.
+- The unit suite supports PHPUnit 12. CI now covers Magento 2.4.9.
+
 ## [1.4.1] - 2026-11-30
 
 ### Fixed
@@ -208,6 +227,7 @@ bin/magento setup:di:compile
 
 - @DavidLambauer — entire release
 
+[1.5.0]: https://github.com/run-as-root/magento-2-seeder/releases/tag/v1.5.0
 [1.2.0]: https://github.com/run-as-root/magento-2-seeder/releases/tag/v1.2.0
 [1.1.0]: https://github.com/run-as-root/magento-2-seeder/releases/tag/v1.1.0
 [1.0.0]: https://github.com/run-as-root/magento-2-seeder/releases/tag/v1.0.0
