@@ -13,6 +13,9 @@ use Magento\Sales\Model\Service\InvoiceService;
 use PHPUnit\Framework\TestCase;
 use RunAsRoot\Seeder\EntityHandler\Order\StateTransition\ProcessingTransition;
 
+require_once dirname(__DIR__, 3) . '/Support/ProcessingOrder.php';
+require_once dirname(__DIR__, 3) . '/Support/CapturableInvoice.php';
+
 final class ProcessingTransitionTest extends TestCase
 {
     public function test_get_state_returns_processing(): void
@@ -31,15 +34,19 @@ final class ProcessingTransitionTest extends TestCase
         $invoiceService = $this->createMock(InvoiceService::class);
         $transactionFactory = $this->createMock(TransactionFactory::class);
         $orderRepository = $this->createMock(OrderRepositoryInterface::class);
-        $order = $this->getMockBuilder(Order::class)
+        $order = $this->getMockBuilder(\RunAsRoot\Seeder\Test\Unit\Support\ProcessingOrder::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['canInvoice', 'getAllItems', 'getEntityId', 'getIncrementId', 'getState', 'hold', 'cancel', 'setState', 'setStatus'])
-            ->addMethods(['setIsInProcess'])
+            ->onlyMethods([
+                'canInvoice', 'getAllItems', 'getEntityId', 'getIncrementId', 'getState', 'hold', 'cancel', 'setState', 'setStatus',
+                'setIsInProcess',
+            ])
             ->getMock();
-        $invoice = $this->getMockBuilder(Invoice::class)
+        $invoice = $this->getMockBuilder(\RunAsRoot\Seeder\Test\Unit\Support\CapturableInvoice::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['register'])
-            ->addMethods(['setRequestedCaptureCase'])
+            ->onlyMethods([
+                'register',
+                'setRequestedCaptureCase',
+            ])
             ->getMock();
         $transaction = $this->createMock(Transaction::class);
 

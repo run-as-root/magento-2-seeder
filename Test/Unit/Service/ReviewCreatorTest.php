@@ -19,24 +19,14 @@ use Psr\Log\LoggerInterface;
 
 final class ReviewCreatorTest extends TestCase
 {
-    /**
-     * setEntityId / setEntityPkValue / setStatusId / setTitle / setDetail / setNickname
-     * / setStoreId / setStores are all handled by DataObject::__call in real Magento,
-     * so createMock() cannot see them. addMethods() declares them explicitly.
-     */
+    /** ProductReview declares Magento's magic setters so PHPUnit can double them. */
     private function buildReviewMock(): Review&MockObject
     {
-        return $this->getMockBuilder(Review::class)
+        return $this->getMockBuilder(ProductReview::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['save', 'getId', 'getEntityIdByCode', 'setEntityId'])
-            ->addMethods([
-                'setEntityPkValue',
-                'setStatusId',
-                'setTitle',
-                'setDetail',
-                'setNickname',
-                'setStoreId',
-                'setStores',
+            ->onlyMethods([
+                'save', 'getId', 'getEntityIdByCode', 'setEntityId',
+                'setEntityPkValue', 'setStatusId', 'setTitle', 'setDetail', 'setNickname', 'setStoreId', 'setStores',
             ])
             ->getMock();
     }
@@ -444,14 +434,16 @@ final class ReviewCreatorTest extends TestCase
     }
 
     /**
-     * setReviewId is handled by DataObject::__call in real Magento, so it has to be declared via addMethods().
+     * setReviewId is handled by DataObject::__call in real Magento, so the test double declares it.
      */
     private function buildRatingMock(): Rating&MockObject
     {
-        return $this->getMockBuilder(Rating::class)
+        return $this->getMockBuilder(ReviewRating::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['getResourceCollection', 'addOptionVote'])
-            ->addMethods(['setReviewId'])
+            ->onlyMethods([
+                'getResourceCollection', 'addOptionVote',
+                'setReviewId',
+            ])
             ->getMock();
     }
 
@@ -475,4 +467,20 @@ final class ReviewCreatorTest extends TestCase
 
         return $collection;
     }
+}
+
+abstract class ProductReview extends Review
+{
+    abstract public function setEntityPkValue($value);
+    abstract public function setStatusId($value);
+    abstract public function setTitle($value);
+    abstract public function setDetail($value);
+    abstract public function setNickname($value);
+    abstract public function setStoreId($value);
+    abstract public function setStores($value);
+}
+
+abstract class ReviewRating extends Rating
+{
+    abstract public function setReviewId($value);
 }

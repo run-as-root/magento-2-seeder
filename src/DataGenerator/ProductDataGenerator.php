@@ -36,6 +36,9 @@ class ProductDataGenerator implements DataGeneratorInterface, SubtypeAwareInterf
 
     public function setForcedSubtype(?string $subtype): void
     {
+        if ($subtype !== null && !isset(self::SUBTYPE_WEIGHTS[$subtype])) {
+            throw new \InvalidArgumentException("Unsupported product subtype: {$subtype}");
+        }
         $this->forcedSubtype = $subtype;
     }
 

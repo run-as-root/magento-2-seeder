@@ -15,6 +15,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use RunAsRoot\Seeder\EntityHandler\Product\TypeBuilder\DownloadableBuilder;
 
+require_once dirname(__DIR__, 3) . '/Support/WebsiteProduct.php';
+
 final class DownloadableBuilderTest extends TestCase
 {
     private LinkInterfaceFactory&MockObject $linkFactory;
@@ -260,7 +262,7 @@ final class DownloadableBuilderTest extends TestCase
     }
     private function createProductMock(): Product&MockObject
     {
-        return $this->getMockBuilder(Product::class)
+        return $this->getMockBuilder(\RunAsRoot\Seeder\Test\Unit\Support\WebsiteProduct::class)
             ->disableOriginalConstructor()
             ->onlyMethods([
                 'getId', 'getSku', 'setSku', 'getName', 'setName',
@@ -270,8 +272,8 @@ final class DownloadableBuilderTest extends TestCase
                 'setCustomAttribute', 'setProductLinks',
                 'setData', 'getData', 'addImageToMediaGallery',
                 'setStockData',
+                'setWebsiteIds',
             ])
-            ->addMethods(['setWebsiteIds'])
             ->getMock();
     }
 

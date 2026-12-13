@@ -273,21 +273,12 @@ final class OrderHandlerTest extends TestCase
 
     private function createQuoteMock(): CartInterface
     {
-        return $this->getMockBuilder(CartInterface::class)
-            ->disableOriginalConstructor()
-            ->addMethods([
-                'setCustomerEmail', 'setCustomerFirstname', 'setCustomerLastname',
-                'getShippingAddress', 'getPayment', 'collectTotals',
-            ])
-            ->getMockForAbstractClass();
+        return $this->createMock(OrderCart::class);
     }
 
     private function createAddressMock(): \Magento\Quote\Api\Data\AddressInterface
     {
-        return $this->getMockBuilder(\Magento\Quote\Api\Data\AddressInterface::class)
-            ->disableOriginalConstructor()
-            ->addMethods(['addData', 'setCollectShippingRates', 'setShippingMethod'])
-            ->getMockForAbstractClass();
+        return $this->createMock(ShippingAddress::class);
     }
 
     private function createHandler(
@@ -323,4 +314,21 @@ final class OrderHandlerTest extends TestCase
             $transitionPool,
         );
     }
+}
+
+interface OrderCart extends CartInterface
+{
+    public function setCustomerEmail($value);
+    public function setCustomerFirstname($value);
+    public function setCustomerLastname($value);
+    public function getShippingAddress();
+    public function getPayment();
+    public function collectTotals();
+}
+
+interface ShippingAddress extends \Magento\Quote\Api\Data\AddressInterface
+{
+    public function addData($value);
+    public function setCollectShippingRates($value);
+    public function setShippingMethod($value);
 }

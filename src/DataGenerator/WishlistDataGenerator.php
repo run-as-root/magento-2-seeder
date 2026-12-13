@@ -66,11 +66,15 @@ class WishlistDataGenerator implements DataGeneratorInterface
 
     public function getDependencies(): array
     {
-        return ['customer', 'product'];
+        return ['customer', 'product.simple'];
     }
 
     public function getDependencyCount(string $dependencyType, int $selfCount): int
     {
-        return $dependencyType === 'customer' ? $selfCount : 0;
+        return match ($dependencyType) {
+            'customer' => $selfCount,
+            'product.simple' => min(5, $selfCount),
+            default => 0,
+        };
     }
 }

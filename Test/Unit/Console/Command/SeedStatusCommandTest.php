@@ -4,58 +4,46 @@ declare(strict_types=1);
 
 namespace RunAsRoot\Seeder\Test\Unit\Console\Command;
 
-use RunAsRoot\Seeder\Console\Command\SeedStatusCommand;
-use Magento\Framework\App\ResourceConnection;
-use Magento\Framework\DB\Adapter\AdapterInterface;
-use Magento\Framework\DB\Select;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Console\Command\Command;
+use RunAsRoot\Seeder\Console\Command\SeedStatusCommand;
+use RunAsRoot\Seeder\Service\SeedInventory;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class SeedStatusCommandTest extends TestCase
 {
-    public function test_prints_counts_for_each_seeded_entity_type(): void
+    public function test_generated_counts_are_separate_from_database_totals(): void
     {
-        $select = $this->createMock(Select::class);
-        $select->method('from')->willReturnSelf();
-        $select->method('join')->willReturnSelf();
-        $select->method('where')->willReturnSelf();
-
-        $connection = $this->createMock(AdapterInterface::class);
-        $connection->method('select')->willReturn($select);
-
-        // One fetchOne per label (7 total) in order.
-        $connection->method('fetchOne')
-            ->willReturnOnConsecutiveCalls(42, 5, 10, 12, 2, 1, 100);
-
-        $resource = $this->createMock(ResourceConnection::class);
-        $resource->method('getConnection')->willReturn($connection);
-        $resource->method('getTableName')->willReturnArgument(0);
-
-        $command = new SeedStatusCommand($resource);
-        $tester = new CommandTester($command);
-        $tester->execute([]);
-
-        $this->assertSame(Command::SUCCESS, $tester->getStatusCode());
-
-        $display = $tester->getDisplay();
-        $this->assertStringContainsString('Seeded entities in database', $display);
-        $this->assertStringContainsString('Products (SEED-*)', $display);
-        $this->assertStringContainsString('42', $display);
-        $this->assertStringContainsString('Categories (non-root)', $display);
-        $this->assertStringContainsString('Customers', $display);
-        $this->assertStringContainsString('Orders', $display);
-        $this->assertStringContainsString('CMS pages (seed-*)', $display);
-        $this->assertStringContainsString('CMS blocks (seed-*)', $display);
-        $this->assertStringContainsString('Reviews on SEED products', $display);
-        $this->assertStringContainsString('100', $display);
+        $inventory = $this->createMock(SeedInventory::class);
+        $inventory->expects($this->once())->method('generated')->with(null)->willReturn([
+            'customer' => 3,
+            'wishlist' => 2,
+            'cart_rule' => 1,
+            'newsletter_subscriber' => 2,
+        ]);
+        $inventory->method('totals')->willReturn([
+            'customer' => 42,
+            'wishlist' => 7,
+            'cart_rule' => 8,
+            'newsletter_subscriber' => 12,
+        ]);
+        $tester = new CommandTester(new SeedStatusCommand($inventory));
+        self::assertSame(0, $tester->execute([]));
+        foreach (['Generated', 'Database total', '42', 'customer', 'wishlist', 'cart_rule', 'newsletter_subscriber'] as $label) {
+            self::assertStringContainsString($label, $tester->getDisplay());
+        }
     }
 
-    public function test_command_name_and_description(): void
+    public function test_json_can_filter_generated_rows_by_run(): void
     {
-        $command = new SeedStatusCommand($this->createMock(ResourceConnection::class));
-
-        $this->assertSame('db:seed:status', $command->getName());
-        $this->assertStringContainsString('counts', $command->getDescription());
+        $id = str_repeat('a', 32);
+        $inventory = $this->createMock(SeedInventory::class);
+        $inventory->expects($this->once())->method('generated')->with($id)->willReturn(['customer' => 3]);
+        $inventory->method('totals')->willReturn(['customer' => 5]);
+        $tester = new CommandTester(new SeedStatusCommand($inventory));
+        self::assertSame(0, $tester->execute(['--run' => $id, '--format' => 'json']));
+        self::assertSame(
+            ['run' => $id, 'generated' => ['customer' => 3], 'total' => ['customer' => 5]],
+            json_decode($tester->getDisplay(), true, 512, JSON_THROW_ON_ERROR)
+        );
     }
 }

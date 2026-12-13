@@ -22,6 +22,8 @@ use Psr\Log\LoggerInterface;
 use RunAsRoot\Seeder\EntityHandler\Product\TypeBuilder\BundleBuilder;
 use RunAsRoot\Seeder\Service\GeneratedDataRegistry;
 
+require_once dirname(__DIR__, 3) . '/Support/WebsiteProduct.php';
+
 final class BundleBuilderTest extends TestCase
 {
     private OptionInterfaceFactory&MockObject $optionFactory;
@@ -311,7 +313,7 @@ final class BundleBuilderTest extends TestCase
     }
     private function createProductMock(): Product&MockObject
     {
-        return $this->getMockBuilder(Product::class)
+        return $this->getMockBuilder(\RunAsRoot\Seeder\Test\Unit\Support\WebsiteProduct::class)
             ->disableOriginalConstructor()
             ->onlyMethods([
                 'getId', 'getSku', 'setSku', 'getName', 'setName',
@@ -321,8 +323,8 @@ final class BundleBuilderTest extends TestCase
                 'setCustomAttribute', 'setProductLinks',
                 'setData', 'getData', 'addImageToMediaGallery',
                 'setStockData',
+                'setWebsiteIds',
             ])
-            ->addMethods(['setWebsiteIds'])
             ->getMock();
     }
 

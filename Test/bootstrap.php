@@ -1161,10 +1161,8 @@ if (!interface_exists(\Magento\Sales\Api\CreditmemoManagementInterface::class)) 
 }
 
 if (!class_exists(\Magento\Review\Model\Review::class)) {
-    // setEntityPkValue/setStatusId/setTitle/setDetail/setNickname/setStoreId/setStores are
-    // intentionally omitted: in real Magento those go through DataObject::__call, so tests
-    // must declare them via getMockBuilder()->addMethods([...]). setEntityId is a real
-    // declared method on Magento\Review\Model\Review and stays on the stub to match.
+    // Magento provides most setters through DataObject::__call. The ProductReview
+    // test double declares them explicitly. The real setEntityId stays on this stub.
     eval('
         namespace Magento\Review\Model;
         class Review {

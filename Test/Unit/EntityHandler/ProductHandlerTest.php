@@ -23,6 +23,8 @@ use Magento\Framework\App\Filesystem\DirectoryList;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
+require_once dirname(__DIR__, 1) . '/Support/WebsiteProduct.php';
+
 final class ProductHandlerTest extends TestCase
 {
 
@@ -477,7 +479,7 @@ final class ProductHandlerTest extends TestCase
     }
     private function createProductMock(): Product&MockObject
     {
-        return $this->getMockBuilder(Product::class)
+        return $this->getMockBuilder(\RunAsRoot\Seeder\Test\Unit\Support\WebsiteProduct::class)
             ->disableOriginalConstructor()
             ->onlyMethods([
                 'getId', 'getSku', 'setSku', 'getName', 'setName',
@@ -487,8 +489,8 @@ final class ProductHandlerTest extends TestCase
                 'setCustomAttribute', 'setProductLinks',
                 'setData', 'getData', 'addImageToMediaGallery',
                 'setStockData',
+                'setWebsiteIds',
             ])
-            ->addMethods(['setWebsiteIds'])
             ->getMock();
     }
 

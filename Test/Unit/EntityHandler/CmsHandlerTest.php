@@ -28,10 +28,7 @@ final class CmsHandlerTest extends TestCase
 
     public function test_create_saves_cms_page(): void
     {
-        $page = $this->getMockBuilder(PageInterface::class)
-            ->disableOriginalConstructor()
-            ->addMethods(['setStoreId'])
-            ->getMockForAbstractClass();
+        $page = $this->createMock(StorePage::class);
         $page->expects($this->once())->method('setIdentifier')->with('seed-test-page')->willReturnSelf();
         $page->expects($this->once())->method('setTitle')->with('Test Page')->willReturnSelf();
         $page->expects($this->once())->method('setContent')->with('<p>Hello</p>')->willReturnSelf();
@@ -59,10 +56,7 @@ final class CmsHandlerTest extends TestCase
 
     public function test_create_saves_cms_block(): void
     {
-        $block = $this->getMockBuilder(BlockInterface::class)
-            ->disableOriginalConstructor()
-            ->addMethods(['setStoreId'])
-            ->getMockForAbstractClass();
+        $block = $this->createMock(StoreBlock::class);
         $block->expects($this->once())->method('setIdentifier')->with('seed-test-block')->willReturnSelf();
         $block->expects($this->once())->method('setTitle')->with('Test Block')->willReturnSelf();
         $block->expects($this->once())->method('setContent')->with('<p>Block</p>')->willReturnSelf();
@@ -141,4 +135,14 @@ final class CmsHandlerTest extends TestCase
             $searchCriteriaBuilder ?? $this->createMock(SearchCriteriaBuilder::class),
         );
     }
+}
+
+interface StorePage extends PageInterface
+{
+    public function setStoreId($value);
+}
+
+interface StoreBlock extends BlockInterface
+{
+    public function setStoreId($value);
 }

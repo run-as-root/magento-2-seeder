@@ -247,19 +247,18 @@ final class WishlistHandlerTest extends TestCase
 
     private function createWishlistMock(): Wishlist
     {
-        return $this->getMockBuilder(Wishlist::class)
+        return $this->getMockBuilder(SharedWishlist::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['loadByCustomerId', 'save', 'getId'])
-            ->addMethods(['setShared'])
+            ->onlyMethods([
+                'loadByCustomerId', 'save', 'getId',
+                'setShared',
+            ])
             ->getMock();
     }
 
     private function createProductMock(int $id, int $storeId): ProductInterface
     {
-        $product = $this->getMockBuilder(ProductInterface::class)
-            ->disableOriginalConstructor()
-            ->addMethods(['getStoreId'])
-            ->getMockForAbstractClass();
+        $product = $this->createMock(StoreProduct::class);
         $product->method('getId')->willReturn($id);
         $product->method('getStoreId')->willReturn($storeId);
         return $product;
@@ -303,4 +302,14 @@ final class WishlistHandlerTest extends TestCase
             $resource ?? $this->createMock(ResourceConnection::class),
         );
     }
+}
+
+abstract class SharedWishlist extends Wishlist
+{
+    abstract public function setShared($value);
+}
+
+interface StoreProduct extends ProductInterface
+{
+    public function getStoreId();
 }

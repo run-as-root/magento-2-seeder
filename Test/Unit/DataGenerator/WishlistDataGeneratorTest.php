@@ -24,7 +24,7 @@ final class WishlistDataGeneratorTest extends TestCase
     public function test_get_dependencies_returns_customer_and_product(): void
     {
         $this->assertSame(
-            ['customer', 'product'],
+            ['customer', 'product.simple'],
             (new WishlistDataGenerator())->getDependencies()
         );
     }
@@ -33,7 +33,7 @@ final class WishlistDataGeneratorTest extends TestCase
     {
         $gen = new WishlistDataGenerator();
         $this->assertSame(10, $gen->getDependencyCount('customer', 10));
-        $this->assertSame(0, $gen->getDependencyCount('product', 10));
+        $this->assertSame(5, $gen->getDependencyCount('product.simple', 10));
     }
 
     public function test_generate_without_customer_throws(): void

@@ -28,11 +28,12 @@ class DependencyResolver
         while ($queue !== []) {
             $type = array_shift($queue);
 
-            if (!$this->generatorPool->has($type)) {
+            $baseType = $this->baseType($type);
+            if (!$this->generatorPool->has($baseType)) {
                 continue;
             }
 
-            $generator = $this->generatorPool->get($type);
+            $generator = $this->generatorPool->get($baseType);
 
             foreach ($generator->getDependencies() as $depType) {
                 $depCount = $generator->getDependencyCount($depType, $resolved[$type]);

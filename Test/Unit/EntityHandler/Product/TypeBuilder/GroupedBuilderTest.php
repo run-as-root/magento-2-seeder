@@ -18,6 +18,8 @@ use Psr\Log\LoggerInterface;
 use RunAsRoot\Seeder\EntityHandler\Product\TypeBuilder\GroupedBuilder;
 use RunAsRoot\Seeder\Service\GeneratedDataRegistry;
 
+require_once dirname(__DIR__, 3) . '/Support/WebsiteProduct.php';
+
 final class GroupedBuilderTest extends TestCase
 {
     private ProductRepositoryInterface&MockObject $productRepository;
@@ -281,7 +283,7 @@ final class GroupedBuilderTest extends TestCase
     }
     private function createProductMock(): Product&MockObject
     {
-        return $this->getMockBuilder(Product::class)
+        return $this->getMockBuilder(\RunAsRoot\Seeder\Test\Unit\Support\WebsiteProduct::class)
             ->disableOriginalConstructor()
             ->onlyMethods([
                 'getId', 'getSku', 'setSku', 'getName', 'setName',
@@ -291,8 +293,8 @@ final class GroupedBuilderTest extends TestCase
                 'setCustomAttribute', 'setProductLinks',
                 'setData', 'getData', 'addImageToMediaGallery',
                 'setStockData',
+                'setWebsiteIds',
             ])
-            ->addMethods(['setWebsiteIds'])
             ->getMock();
     }
 

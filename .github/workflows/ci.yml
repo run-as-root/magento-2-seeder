@@ -21,11 +21,10 @@ jobs:
         uses: graycoreio/github-actions-magento2/supported-version@v9.4.1
         with:
           include_services: true
-          # 2.4.9 ships PHPUnit 12, which removed MockBuilder::addMethods used by the unit suite.
           # 2.4.6 excluded: magento/framework pins symfony/console ^5.4,
           # which conflicts with laravel/prompts ^0.3 (needs ^6.2+).
           kind: custom
-          custom_versions: "magento/project-community-edition:2.4.7-p10,magento/project-community-edition:2.4.8-p5"
+          custom_versions: "magento/project-community-edition:2.4.7-p10,magento/project-community-edition:2.4.8-p5,magento/project-community-edition:2.4.9"
 
   check-extension:
     name: Check Extension

@@ -20,7 +20,50 @@ class GenerateRunner
         private readonly GeneratedDataRegistry $registry,
         private readonly LoggerInterface $logger,
         private readonly ?ResourceConnection $resource = null,
+        private readonly ?SeedInventory $inventory = null,
     ) {
+    }
+
+    /** @return array<string, int> */
+    public function plan(GenerateRunConfig $config): array
+    {
+        $this->validateCounts($config->counts);
+        $plan = $this->resolver->resolve($config->counts);
+        $this->validateCounts($plan);
+
+        foreach (array_keys($plan) as $type) {
+            [$base, $subtype] = array_pad(explode('.', $type, 2), 2, null);
+            $generator = $this->generatorPool->get($base);
+            $this->handlerPool->get($base);
+            if ($subtype === null) {
+                continue;
+            }
+            if ($subtype === '' || !$generator instanceof SubtypeAwareInterface) {
+                throw new \InvalidArgumentException("Unsupported subtype: {$type}");
+            }
+            try {
+                $generator->setForcedSubtype($subtype);
+            } finally {
+                $generator->setForcedSubtype(null);
+            }
+        }
+
+        return $plan;
+    }
+
+    /** @param array<array-key, mixed> $counts */
+    private function validateCounts(array $counts): void
+    {
+        if ($counts === []) {
+            throw new \InvalidArgumentException('An empty generation plan cannot be executed.');
+        }
+        $remaining = PHP_INT_MAX;
+        foreach ($counts as $type => $count) {
+            if (!is_string($type) || !is_int($count) || $count < 1 || $count > $remaining) {
+                throw new \InvalidArgumentException("Invalid generation type or count: {$type}");
+            }
+            $remaining -= $count;
+        }
     }
 
     /**
@@ -30,10 +73,10 @@ class GenerateRunner
      */
     public function run(GenerateRunConfig $config, ?callable $onProgress = null): array
     {
+        $resolvedCounts = $this->plan($config);
         $this->registry->reset();
 
         $faker = $this->fakerFactory->create($config->locale, $config->seed);
-        $resolvedCounts = $this->resolver->resolve($config->counts);
 
         if ($config->fresh) {
             $this->cleanTypes(array_keys($resolvedCounts));
@@ -41,7 +84,11 @@ class GenerateRunner
 
         $results = [];
         foreach ($resolvedCounts as $type => $count) {
-            $results[] = $this->generateType($type, $count, $faker, $config->stopOnError, $onProgress);
+            $result = $this->generateType($type, $count, $faker, $config, $onProgress);
+            $results[] = $result;
+            if (!$result['success'] && $config->stopOnError) {
+                break;
+            }
         }
 
         return $results;
@@ -55,7 +102,7 @@ class GenerateRunner
         string $type,
         int $count,
         \Faker\Generator $faker,
-        bool $stopOnError,
+        GenerateRunConfig $config,
         ?callable $onProgress = null
     ): array {
         $parts = explode('.', $type, 2);
@@ -74,68 +121,55 @@ class GenerateRunner
         $failed = 0;
         $lastError = null;
         $connection = $this->resource?->getConnection();
-        $sinceLastCommit = 0;
-        $connection?->beginTransaction();
+        $pending = 0;
 
         try {
             for ($i = 0; $i < $count; $i++) {
+                if ($connection !== null && $pending === 0) {
+                    $connection->beginTransaction();
+                }
                 try {
                     $data = $generator->generate($faker, $this->registry);
+                    $track = $this->inventory?->isNew($baseType, $data);
                     $data['id'] = $handler->create($data);
+                    if ($track) {
+                        $this->inventory->record($config->runId, $baseType, $data);
+                    }
                     $this->registry->add($baseType, $data);
-                    $created++;
-                    $sinceLastCommit++;
-
-                    if ($connection !== null && $sinceLastCommit >= self::BATCH_SIZE) {
-                        $connection->commit();
-                        $connection->beginTransaction();
-                        $sinceLastCommit = 0;
+                    if ($connection === null) {
+                        $created++;
+                    } else {
+                        $pending++;
                     }
                 } catch (\Throwable $e) {
-                    if ($connection !== null) {
-                        try {
-                            $connection->rollBack();
-                        } catch (\Throwable) {
-                        }
-                        $connection->beginTransaction();
-                        $sinceLastCommit = 0;
-                    }
-
-                    $failed++;
+                    $connection?->rollBack();
+                    $this->registry->discardLast($baseType, $pending);
+                    $failed += $pending + 1;
+                    $pending = 0;
                     $lastError = $e->getMessage();
                     $this->logger->error('Generate failed', [
                         'type' => $type,
                         'iteration' => $i,
                         'exception' => $e,
                     ]);
-
-                    if ($stopOnError) {
-                        $connection?->commit();
-
-                        if ($onProgress !== null) {
-                            $onProgress($type, $created + $failed, $count);
-                        }
-
-                        return [
-                            'type' => $type,
-                            'success' => false,
-                            'count' => $created,
-                            'failed' => $failed,
-                            'error' => $lastError,
-                        ];
-                    }
                 }
 
+                if ($pending === self::BATCH_SIZE || ($pending > 0 && $i + 1 === $count)) {
+                    $connection?->commit();
+                    $created += $pending;
+                    $pending = 0;
+                }
                 if ($onProgress !== null) {
-                    $onProgress($type, $created + $failed, $count);
+                    $onProgress($type, $i + 1, $count);
+                }
+                if ($config->stopOnError && $failed > 0) {
+                    break;
                 }
             }
-
-            $connection?->commit();
         } catch (\Throwable $e) {
-            try {
+            if ($pending > 0) {
+                $this->registry->discardLast($baseType, $pending);
                 $connection?->rollBack();
-            } catch (\Throwable) {
             }
             throw $e;
         } finally {

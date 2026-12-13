@@ -157,6 +157,22 @@ final class DependencyResolverTest extends TestCase
         $this->assertSame(20, $result['product.bundle']);
     }
 
+    public function test_inferred_simple_products_also_resolve_their_categories(): void
+    {
+        $pool = new DataGeneratorPool([
+            'order' => new \RunAsRoot\Seeder\DataGenerator\OrderDataGenerator(),
+            'product' => new \RunAsRoot\Seeder\DataGenerator\ProductDataGenerator(),
+            'wishlist' => new \RunAsRoot\Seeder\DataGenerator\WishlistDataGenerator(),
+            'customer' => new \RunAsRoot\Seeder\DataGenerator\CustomerDataGenerator(),
+            'category' => new \RunAsRoot\Seeder\DataGenerator\CategoryDataGenerator(),
+        ]);
+        $runner = new DependencyResolver($pool);
+        $plan = $runner->resolve(['order' => 120, 'wishlist' => 3]);
+        self::assertSame(6, $plan['product.simple']);
+        self::assertSame(2, $plan['category']);
+        self::assertArrayNotHasKey('product', $plan);
+    }
+
     private function createGeneratorMock(string $type, int $order, array $deps): DataGeneratorInterface
     {
         $mock = $this->createMock(DataGeneratorInterface::class);

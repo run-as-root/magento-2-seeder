@@ -151,10 +151,12 @@ final class NewsletterSubscriberHandlerTest extends TestCase
 
     private function createSubscriberMock(): Subscriber
     {
-        return $this->getMockBuilder(Subscriber::class)
+        return $this->getMockBuilder(StoreSubscriber::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['loadByEmail', 'getId', 'save', 'setEmail', 'setStatus'])
-            ->addMethods(['setStoreId', 'setCustomerId', 'setStatusChangedAt'])
+            ->onlyMethods([
+                'loadByEmail', 'getId', 'save', 'setEmail', 'setStatus',
+                'setStoreId', 'setCustomerId', 'setStatusChangedAt',
+            ])
             ->getMock();
     }
 
@@ -167,4 +169,11 @@ final class NewsletterSubscriberHandlerTest extends TestCase
             $resource ?? $this->createMock(ResourceConnection::class),
         );
     }
+}
+
+abstract class StoreSubscriber extends Subscriber
+{
+    abstract public function setStoreId($value);
+    abstract public function setCustomerId($value);
+    abstract public function setStatusChangedAt($value);
 }

@@ -20,6 +20,8 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RunAsRoot\Seeder\EntityHandler\Product\TypeBuilder\ConfigurableBuilder;
 
+require_once dirname(__DIR__, 3) . '/Support/WebsiteProduct.php';
+
 final class ConfigurableBuilderTest extends TestCase
 {
 
@@ -303,10 +305,7 @@ final class ConfigurableBuilderTest extends TestCase
         string $label,
         array $options
     ): AttributeInterface&MockObject {
-        $attr = $this->getMockBuilder(AttributeInterface::class)
-            ->disableOriginalConstructor()
-            ->addMethods(['getFrontendLabel'])
-            ->getMockForAbstractClass();
+        $attr = $this->createMock(LabeledAttribute::class);
         $attr->method('getAttributeId')->willReturn($id);
         $attr->method('getAttributeCode')->willReturn($code);
         $attr->method('getDefaultFrontendLabel')->willReturn($label);
@@ -326,7 +325,7 @@ final class ConfigurableBuilderTest extends TestCase
     }
     private function createProductMock(): Product&MockObject
     {
-        return $this->getMockBuilder(Product::class)
+        return $this->getMockBuilder(\RunAsRoot\Seeder\Test\Unit\Support\WebsiteProduct::class)
             ->disableOriginalConstructor()
             ->onlyMethods([
                 'getId', 'getSku', 'setSku', 'getName', 'setName',
@@ -336,9 +335,14 @@ final class ConfigurableBuilderTest extends TestCase
                 'setCustomAttribute', 'setProductLinks',
                 'setData', 'getData', 'addImageToMediaGallery',
                 'setStockData',
+                'setWebsiteIds',
             ])
-            ->addMethods(['setWebsiteIds'])
             ->getMock();
     }
 
+}
+
+interface LabeledAttribute extends AttributeInterface
+{
+    public function getFrontendLabel();
 }

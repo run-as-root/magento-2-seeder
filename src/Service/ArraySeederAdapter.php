@@ -45,16 +45,38 @@ class ArraySeederAdapter implements SeederInterface
         return isset($this->config['count']) && $this->generateRunner !== null;
     }
 
-    public function run(): void
+    public function validatePlan(): void
     {
-        if (isset($this->config['count']) && $this->generateRunner !== null) {
-            $config = new GenerateRunConfig(
-                counts: [$this->config['type'] => $this->config['count']],
-                locale: $this->config['locale'] ?? 'en_US',
-                seed: $this->config['seed'] ?? null,
-            );
-            $this->generateRunner->run($config, $this->onProgress);
+        if (array_key_exists('count', $this->config) && $this->generateRunner !== null) {
+            $this->generateRunner->plan($this->generationConfig());
+            return;
+        }
 
+        $this->handlerPool->get($this->getType());
+        if (empty($this->config['data']) || !is_array($this->config['data'])) {
+            throw new \InvalidArgumentException('A file seeder needs a positive count or a nonempty data array.');
+        }
+    }
+
+    private function generationConfig(bool $stopOnError = false): GenerateRunConfig
+    {
+        return new GenerateRunConfig(
+            counts: [$this->config['type'] => $this->config['count']],
+            locale: $this->config['locale'] ?? 'en_US',
+            seed: $this->config['seed'] ?? null,
+            stopOnError: $stopOnError,
+        );
+    }
+
+    public function run(bool $stopOnError = false): void
+    {
+        if ($this->hasCount() && $this->generateRunner !== null) {
+            $results = $this->generateRunner->run($this->generationConfig($stopOnError), $this->onProgress);
+            foreach ($results as $result) {
+                if (!$result['success']) {
+                    throw new \RuntimeException($result['error'] ?? 'Generation failed');
+                }
+            }
             return;
         }
 

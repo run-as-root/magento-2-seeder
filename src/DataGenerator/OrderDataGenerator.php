@@ -34,6 +34,9 @@ class OrderDataGenerator implements DataGeneratorInterface, SubtypeAwareInterfac
 
     public function setForcedSubtype(?string $subtype): void
     {
+        if ($subtype !== null && !isset(self::STATE_WEIGHTS[$subtype])) {
+            throw new \InvalidArgumentException("Unsupported order subtype: {$subtype}");
+        }
         $this->forcedSubtype = $subtype;
     }
 

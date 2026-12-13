@@ -267,7 +267,7 @@ final class GenerateRunnerTest extends TestCase
         $generator->method('generate')->willReturn(['sku' => 'SEED-1']);
 
         $calls = [];
-        $generator->expects($this->exactly(2))
+        $generator->expects($this->exactly(4))
             ->method('setForcedSubtype')
             ->willReturnCallback(function (?string $subtype) use (&$calls): void {
                 $calls[] = $subtype;
@@ -292,7 +292,7 @@ final class GenerateRunnerTest extends TestCase
         $config = new GenerateRunConfig(counts: ['product.bundle' => 3]);
         $results = $runner->run($config);
 
-        $this->assertSame(['bundle', null], $calls);
+        $this->assertSame(['bundle', null, 'bundle', null], $calls);
         $this->assertSame('product.bundle', $results[0]['type']);
         $this->assertTrue($results[0]['success']);
         $this->assertSame(3, $results[0]['count']);
@@ -404,36 +404,71 @@ final class GenerateRunnerTest extends TestCase
         );
     }
 
-    public function test_runner_skips_setter_on_non_subtype_aware_generator(): void
+    public function test_invalid_requested_or_inferred_type_never_cleans_valid_entries(): void
     {
-        $generator = $this->createMock(DataGeneratorInterface::class);
-        $generator->method('getType')->willReturn('product');
-        $generator->method('getOrder')->willReturn(20);
-        $generator->method('getDependencies')->willReturn([]);
-        $generator->expects($this->exactly(3))
-            ->method('generate')
-            ->willReturn(['sku' => 'SEED-1']);
-
         $handler = $this->createMock(EntityHandlerInterface::class);
-        $handler->expects($this->exactly(3))->method('create');
-
-        $genPool = new DataGeneratorPool(['product' => $generator]);
-        $handlerPool = new EntityHandlerPool(['product' => $handler]);
-        $resolver = new DependencyResolver($genPool);
-
+        $handler->expects($this->never())->method('clean');
+        $handler->expects($this->never())->method('create');
+        $customer = $this->createMock(DataGeneratorInterface::class);
+        $customer->method('getDependencies')->willReturn([]);
+        $dependent = $this->createMock(DataGeneratorInterface::class);
+        $dependent->method('getDependencies')->willReturn(['missing']);
+        $dependent->method('getDependencyCount')->willReturn(1);
+        $pool = new DataGeneratorPool(['customer' => $customer, 'dependent' => $dependent]);
         $runner = new GenerateRunner(
-            $genPool,
-            $handlerPool,
-            $resolver,
-            new FakerFactory(new CommerceProviderFactory()),
+            $pool,
+            new EntityHandlerPool(['customer' => $handler, 'dependent' => $handler]),
+            new DependencyResolver($pool),
+            new FakerFactory(),
             new GeneratedDataRegistry(),
-            $this->createMock(LoggerInterface::class),
+            new \Psr\Log\NullLogger(),
         );
 
-        $config = new GenerateRunConfig(counts: ['product.bundle' => 3]);
-        $results = $runner->run($config);
+        foreach (['customer.unknown' => 1, 'unknown' => 1, 'dependent' => 1, 'customer' => 0] as $type => $count) {
+            try {
+                $runner->run(new GenerateRunConfig([$type => $count] + ['customer' => 2], fresh: true));
+                self::fail('Expected plan validation to reject ' . $type);
+            } catch (\InvalidArgumentException $exception) {
+                self::assertNotSame('', $exception->getMessage());
+            }
+        }
+    }
 
-        $this->assertSame(3, $results[0]['count']);
+    public function test_failure_after_committed_batch_removes_pending_rows_and_stops_other_types(): void
+    {
+        $generator = $this->createMock(DataGeneratorInterface::class);
+        $generator->method('getDependencies')->willReturn([]);
+        $first = $this->createMock(EntityHandlerInterface::class);
+        $second = $this->createMock(EntityHandlerInterface::class);
+        $second->expects($this->never())->method('create');
+        $attempt = 0;
+        $first->method('create')->willReturnCallback(static function () use (&$attempt): int {
+            if (++$attempt === 52) {
+                throw new \RuntimeException('failed record');
+            }
+            return $attempt;
+        });
+        $db = $this->createMock(\Magento\Framework\DB\Adapter\AdapterInterface::class);
+        $db->expects($this->once())->method('commit');
+        $db->expects($this->once())->method('rollBack');
+        $resource = $this->createMock(\Magento\Framework\App\ResourceConnection::class);
+        $resource->method('getConnection')->willReturn($db);
+        $pool = new DataGeneratorPool(['first' => $generator, 'second' => $generator]);
+        $registry = new GeneratedDataRegistry();
+        $runner = new GenerateRunner(
+            $pool,
+            new EntityHandlerPool(['first' => $first, 'second' => $second]),
+            new DependencyResolver($pool),
+            new FakerFactory(),
+            $registry,
+            new \Psr\Log\NullLogger(),
+            $resource,
+        );
+        $results = $runner->run(new GenerateRunConfig(['first' => 53, 'second' => 1], stopOnError: true));
+        self::assertCount(1, $results);
+        self::assertSame(50, $results[0]['count']);
+        self::assertSame(2, $results[0]['failed']);
+        self::assertSame(range(1, 50), array_column($registry->getAll('first'), 'id'));
     }
 
     public function test_runner_wraps_iterations_in_transactions(): void
@@ -550,8 +585,8 @@ final class GenerateRunnerTest extends TestCase
 
         $results = $runner->run(new GenerateRunConfig(counts: ['customer' => 5]));
 
-        $this->assertSame(4, $results[0]['count']);
-        $this->assertSame(1, $results[0]['failed']);
+        $this->assertSame(3, $results[0]['count']);
+        $this->assertSame(2, $results[0]['failed']);
     }
 }
 

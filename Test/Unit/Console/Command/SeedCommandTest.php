@@ -201,7 +201,6 @@ final class SeedCommandTest extends TestCase
         $this->assertStringContainsString('Generated 100 order(s)... done', $display);
         $this->assertStringContainsString('150 entities generated', $display);
         $this->assertStringContainsString('Generating with locale: de_DE', $display);
-        $this->assertStringContainsString('Fresh mode: cleaning existing data...', $display);
     }
 
     public function test_generate_flag_returns_failure_on_error(): void
@@ -251,16 +250,28 @@ final class SeedCommandTest extends TestCase
         );
     }
 
-    public function test_parse_generate_counts_skips_malformed_pairs(): void
+    public function test_invalid_plan_never_runs_file_or_generation_cleanup(): void
     {
-        $command = $this->makeCommand();
-
-        $result = $this->invokeParseGenerateCounts($command, 'product:100,garbage,customer:5');
-
-        $this->assertSame(
-            ['product' => 100, 'customer' => 5],
-            $result
+        $files = $this->createMock(SeederRunner::class);
+        $files->expects($this->never())->method('run');
+        $generator = $this->createMock(GenerateRunner::class);
+        $generator->expects($this->never())->method('run');
+        $command = new SeedCommand(
+            $this->createMock(State::class),
+            $files,
+            $generator,
+            $this->createMock(Registry::class),
+            new ProgressReporter(),
         );
+        foreach ([
+            '', ' ', 'customer:0', 'customer:-1', 'customer:3.5', 'customer:1e2', 'customer:two',
+            'customer:2x', 'customer:2,garbage', 'customer:1,', 'customer:1,customer:2', ':4',
+            'customer:1:2', 'customer:1,order:' . PHP_INT_MAX . '0',
+        ] as $invalid) {
+            $tester = new CommandTester($command);
+            self::assertNotSame(0, $tester->execute(['--generate' => $invalid, '--fresh' => true]), $invalid);
+            self::assertStringNotContainsString('cleaning existing data', $tester->getDisplay());
+        }
     }
 
     public function test_passes_progress_callback_to_file_seeder_runner(): void
@@ -322,7 +333,6 @@ final class SeedCommandTest extends TestCase
     private function invokeParseGenerateCounts(SeedCommand $command, string $input): array
     {
         $reflection = new \ReflectionMethod($command, 'parseGenerateCounts');
-        $reflection->setAccessible(true);
 
         /** @var array<string, int> $result */
         $result = $reflection->invoke($command, $input);

@@ -48,7 +48,7 @@ class SeederDiscovery
     }
 
     /** @return SeederInterface[] */
-    public function discover(): array
+    public function discover(bool $failOnInvalid = false): array
     {
         $seedersDir = $this->directoryList->getRoot() . '/dev/seeders';
 
@@ -73,6 +73,9 @@ class SeederDiscovery
         $seeders = [];
         foreach ($files as $filePath) {
             $seeder = $this->processFile($filePath);
+            if ($seeder === null && $failOnInvalid) {
+                throw new \InvalidArgumentException('Cannot load seeder file: ' . basename($filePath));
+            }
             if ($seeder !== null) {
                 $seeders[] = $seeder;
             }

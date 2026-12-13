@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <!-- One ownership link per created entity. Removing the entity also removes its link. -->
+    <table name="rar_seed_entity" resource="default" engine="innodb" comment="Seeder run membership">
+        <column xsi:type="int" name="link_id" unsigned="true" nullable="false" identity="true" comment="Link ID"/>
+        <column xsi:type="varchar" name="run_id" nullable="false" length="32" comment="Run ID"/>
+        <column xsi:type="int" name="category_id" unsigned="true" nullable="true" comment="Category ID"/>
+        <column xsi:type="int" name="product_id" unsigned="true" nullable="true" comment="Product ID"/>
+        <column xsi:type="int" name="customer_id" unsigned="true" nullable="true" comment="Customer ID"/>
+        <column xsi:type="int" name="order_id" unsigned="true" nullable="true" comment="Order ID"/>
+        <column xsi:type="smallint" name="cms_page_id" unsigned="false" nullable="true" comment="Cms Page ID"/>
+        <column xsi:type="smallint" name="cms_block_id" unsigned="false" nullable="true" comment="Cms Block ID"/>
+        <column xsi:type="int" name="cart_rule_id" unsigned="true" nullable="true" comment="Cart Rule ID"/>
+        <column xsi:type="int" name="wishlist_id" unsigned="true" nullable="true" comment="Wishlist ID"/>
+        <column xsi:type="int" name="newsletter_subscriber_id" unsigned="true" nullable="true" comment="Newsletter Subscriber ID"/>
+        <column xsi:type="bigint" name="review_id" unsigned="true" nullable="true" comment="Review ID"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="link_id"/>
+        </constraint>
+        <index referenceId="RAR_SEED_ENTITY_RUN_ID" indexType="btree">
+            <column name="run_id"/>
+        </index>
+        <constraint xsi:type="foreign" referenceId="RAR_SEED_ENTITY_CATEGORY_ID_CATALOG_CATEGORY_ENTITY_ENTITY_ID"
+                    table="rar_seed_entity" column="category_id" referenceTable="catalog_category_entity" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="RAR_SEED_ENTITY_PRODUCT_ID_CATALOG_PRODUCT_ENTITY_ENTITY_ID"
+                    table="rar_seed_entity" column="product_id" referenceTable="catalog_product_entity" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="RAR_SEED_ENTITY_CUSTOMER_ID_CUSTOMER_ENTITY_ENTITY_ID"
+                    table="rar_seed_entity" column="customer_id" referenceTable="customer_entity" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="RAR_SEED_ENTITY_ORDER_ID_SALES_ORDER_ENTITY_ID"
+                    table="rar_seed_entity" column="order_id" referenceTable="sales_order" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="RAR_SEED_ENTITY_CMS_PAGE_ID_CMS_PAGE_PAGE_ID"
+                    table="rar_seed_entity" column="cms_page_id" referenceTable="cms_page" referenceColumn="page_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="RAR_SEED_ENTITY_CMS_BLOCK_ID_CMS_BLOCK_BLOCK_ID"
+                    table="rar_seed_entity" column="cms_block_id" referenceTable="cms_block" referenceColumn="block_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="RAR_SEED_ENTITY_CART_RULE_ID_SALESRULE_RULE_ID"
+                    table="rar_seed_entity" column="cart_rule_id" referenceTable="salesrule" referenceColumn="rule_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="RAR_SEED_ENTITY_WISHLIST_ID_WISHLIST_WISHLIST_ID"
+                    table="rar_seed_entity" column="wishlist_id" referenceTable="wishlist" referenceColumn="wishlist_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="RAR_SEED_ENTT_NLTTR_SUBSCRIBER_ID_NLTTR_SUBSCRIBER_SUBSCRIBER_ID"
+                    table="rar_seed_entity" column="newsletter_subscriber_id" referenceTable="newsletter_subscriber" referenceColumn="subscriber_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="RAR_SEED_ENTITY_REVIEW_ID_REVIEW_REVIEW_ID"
+                    table="rar_seed_entity" column="review_id" referenceTable="review" referenceColumn="review_id" onDelete="CASCADE"/>
+    </table>
+</schema>

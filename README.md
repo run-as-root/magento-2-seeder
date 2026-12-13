@@ -48,7 +48,7 @@ bin/magento db:seed --stop-on-error
 # Combine flags
 bin/magento db:seed --fresh --only=customer,product
 
-# Show current DB counts of seeded entities
+# Compare tracked records with database totals
 bin/magento db:seed:status
 ```
 
@@ -146,7 +146,7 @@ data:
     password: Test1234!
 ```
 
-Invalid JSON/YAML files are logged to `var/log/` and skipped; the rest of the run continues.
+By default, the command logs invalid JSON and YAML files to `var/log/` and skips them. With `--fresh` or `--stop-on-error`, an unreadable seeder file stops discovery before cleanup or generation.
 
 ### Class-Based (fluent, recommended)
 
@@ -242,9 +242,32 @@ class CustomSeeder implements SeederInterface
 
 Override with `'order' => 5` in array seeders or `getOrder(): int` in class seeders.
 
+## Preview and clean up a generation run
+
+Use an isolated development database. Run `bin/magento setup:upgrade` when upgrading so Magento creates the run tracking table.
+
+```bash
+bin/magento db:seed --generate=order:8 --fresh --dry-run
+bin/magento db:seed --generate=order:8
+```
+
+The first command validates the complete plan and shows requested counts, inferred dependencies and the direct rows targeted by cleanup. It writes nothing. Row estimates exclude cascades and respect the existing 10,000-row limits on repository searches. Dry runs require `--generate` because PHP seeders can execute arbitrary code.
+
+Each entry must have a known type, a supported optional subtype and a positive integer count. A malformed entry, duplicate type or out-of-range count fails the whole plan before cleanup. Generation commits up to 50 records at a time. When a batch rolls back, its rows count as failed and disappear from the registry. `--stop-on-error` also stops later types.
+
+The second command prints a run ID. Replace `RUN_ID` below with the full ID to inspect that run and remove its records.
+
+```bash
+bin/magento db:seed:status --format=json --run=RUN_ID
+bin/magento db:seed:clean --run=RUN_ID --dry-run
+bin/magento db:seed:clean --run=RUN_ID
+```
+
+Status shows generated records alongside database totals. Omit `--run` for all tracked runs. Tracking covers built-in generators, including product reviews, cart rules, wishlists and subscribers. Earlier runs, hand-written inserts and custom entity types are outside this history. A run cleanup targets its recorded IDs. Normal Magento cascades still apply, and updates to existing records cannot be undone.
+
 ## The `--fresh` Flag
 
-When using `--fresh`, the module cleans existing data before seeding:
+**This can delete unseeded data.** The flag cleans requested types and their generated dependencies before seeding. To remove records from just one run, use `db:seed:clean --run=RUN_ID`.
 
 - **Customers**: Deletes all non-admin customers
 - **Products**: Deletes all products
@@ -310,9 +333,9 @@ For example, `--generate=order:1000` will also generate the required customers, 
 
 | Requested                    | Auto-generates                                                                          |
 |------------------------------|-----------------------------------------------------------------------------------------|
-| `order:1000`                 | `customer:200` (1:5 ratio), `product:50` (1:20 ratio), `category:10` (1:5 of products)  |
+| `order:1000`                 | `customer:200`, `product.simple:50`, `category:10`  |
 | `product:100`                | `category:20` (1:5 ratio)                                                               |
-| `wishlist:50`                | `customer:50` (1:1 ratio); products reused from whatever's in the DB/registry           |
+| `wishlist:50`                | `customer:50`, `product.simple:5`, `category:1`           |
 | `customer:500`               | Nothing (no dependencies)                                                               |
 | `category:50`                | Nothing (no dependencies)                                                               |
 | `cms:20`                     | Nothing (no dependencies)                                                               |

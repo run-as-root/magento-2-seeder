@@ -1,0 +1,34 @@
+{
+    "rar_seed_entity": {
+        "column": {
+            "link_id": true,
+            "run_id": true,
+            "category_id": true,
+            "product_id": true,
+            "customer_id": true,
+            "order_id": true,
+            "cms_page_id": true,
+            "cms_block_id": true,
+            "cart_rule_id": true,
+            "wishlist_id": true,
+            "newsletter_subscriber_id": true,
+            "review_id": true
+        },
+        "index": {
+            "RAR_SEED_ENTITY_RUN_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "RAR_SEED_ENTITY_CATEGORY_ID_CATALOG_CATEGORY_ENTITY_ENTITY_ID": true,
+            "RAR_SEED_ENTITY_PRODUCT_ID_CATALOG_PRODUCT_ENTITY_ENTITY_ID": true,
+            "RAR_SEED_ENTITY_CUSTOMER_ID_CUSTOMER_ENTITY_ENTITY_ID": true,
+            "RAR_SEED_ENTITY_ORDER_ID_SALES_ORDER_ENTITY_ID": true,
+            "RAR_SEED_ENTITY_CMS_PAGE_ID_CMS_PAGE_PAGE_ID": true,
+            "RAR_SEED_ENTITY_CMS_BLOCK_ID_CMS_BLOCK_BLOCK_ID": true,
+            "RAR_SEED_ENTITY_CART_RULE_ID_SALESRULE_RULE_ID": true,
+            "RAR_SEED_ENTITY_WISHLIST_ID_WISHLIST_WISHLIST_ID": true,
+            "RAR_SEED_ENTT_NLTTR_SUBSCRIBER_ID_NLTTR_SUBSCRIBER_SUBSCRIBER_ID": true,
+            "RAR_SEED_ENTITY_REVIEW_ID_REVIEW_REVIEW_ID": true
+        }
+    }
+}

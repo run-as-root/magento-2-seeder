@@ -8,6 +8,8 @@ use RunAsRoot\Seeder\Api\EntityHandlerInterface;
 use RunAsRoot\Seeder\Service\EntityHandlerPool;
 use RunAsRoot\Seeder\Service\GenerateRunner;
 use RunAsRoot\Seeder\Service\SeederDiscovery;
+use RunAsRoot\Seeder\Service\SeederRunConfig;
+use RunAsRoot\Seeder\Service\SeederRunner;
 use Magento\Framework\App\Filesystem\DirectoryList;
 use Magento\Framework\ObjectManagerInterface;
 use PHPUnit\Framework\TestCase;
@@ -246,6 +248,28 @@ final class SeederDiscoveryTest extends TestCase
         sort($types);
 
         $this->assertSame(['category', 'customer', 'product'], $types);
+    }
+
+    public function test_invalid_file_prevents_cleanup_of_an_earlier_seeder(): void
+    {
+        $dir = $this->tempDir . '/dev/seeders/';
+        file_put_contents($dir . 'AccountsSeeder.json', '{"type":"customer","data":[{"email":"a@example.test"}]}');
+        file_put_contents($dir . 'BrokenSeeder.json', '{not valid json');
+        $handler = $this->createMock(EntityHandlerInterface::class);
+        $handler->expects($this->never())->method('clean');
+        $handler->expects($this->never())->method('create');
+        $pool = new EntityHandlerPool(['customer' => $handler]);
+        $discovery = new SeederDiscovery(
+            $this->createDirectoryListMock($this->tempDir),
+            $this->createMock(ObjectManagerInterface::class),
+            $pool,
+            $this->createMock(GenerateRunner::class),
+        );
+        $runner = new SeederRunner($discovery, $pool, new \Psr\Log\NullLogger());
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('BrokenSeeder.json');
+        $runner->run(new SeederRunConfig(fresh: true));
     }
 
     public function test_skips_invalid_json_and_logs_warning(): void

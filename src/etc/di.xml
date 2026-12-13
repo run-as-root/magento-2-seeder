@@ -2,6 +2,19 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
 
+    <type name="RunAsRoot\Seeder\Service\GenerateRunner">
+        <arguments>
+            <argument name="resource" xsi:type="object">Magento\Framework\App\ResourceConnection</argument>
+            <argument name="inventory" xsi:type="object">RunAsRoot\Seeder\Service\SeedInventory</argument>
+        </arguments>
+    </type>
+
+    <type name="RunAsRoot\Seeder\Console\Command\SeedCommand">
+        <arguments>
+            <argument name="inventory" xsi:type="object">RunAsRoot\Seeder\Service\SeedInventory</argument>
+        </arguments>
+    </type>
+
     <!-- Entity Handler Pool (Proxies keep setup:install / bin/magento bootstrap cheap;
          handlers are only materialised when actually invoked by the seed commands.) -->
     <type name="RunAsRoot\Seeder\Service\EntityHandlerPool">
@@ -63,12 +76,19 @@
         </arguments>
     </type>
 
+    <type name="RunAsRoot\Seeder\Console\Command\SeedCleanCommand">
+        <arguments>
+            <argument name="cleaner" xsi:type="object">RunAsRoot\Seeder\Service\SeedRunCleaner\Proxy</argument>
+        </arguments>
+    </type>
+
     <!-- CLI Command Registration -->
     <type name="Magento\Framework\Console\CommandListInterface">
         <arguments>
             <argument name="commands" xsi:type="array">
                 <item name="seeder_db_seed" xsi:type="object">RunAsRoot\Seeder\Console\Command\SeedCommand</item>
                 <item name="seeder_db_seed_status" xsi:type="object">RunAsRoot\Seeder\Console\Command\SeedStatusCommand</item>
+                <item name="seeder_db_seed_clean" xsi:type="object">RunAsRoot\Seeder\Console\Command\SeedCleanCommand</item>
                 <item name="seeder_db_seed_make" xsi:type="object">RunAsRoot\Seeder\Console\Command\SeedMakeCommand</item>
             </argument>
         </arguments>

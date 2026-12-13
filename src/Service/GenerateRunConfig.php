@@ -6,6 +6,8 @@ namespace RunAsRoot\Seeder\Service;
 
 final class GenerateRunConfig
 {
+    public readonly string $runId;
+
     /** @param array<string, int> $counts */
     public function __construct(
         public readonly array $counts,
@@ -14,5 +16,6 @@ final class GenerateRunConfig
         public readonly bool $fresh = false,
         public readonly bool $stopOnError = false,
     ) {
+        $this->runId = bin2hex(random_bytes(16));
     }
 }

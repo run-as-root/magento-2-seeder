@@ -23,19 +23,24 @@ class SeederRunner
      */
     public function run(SeederRunConfig $config, ?callable $onProgress = null): array
     {
-        $seeders = $this->discovery->discover();
+        $seeders = $this->discovery->discover($config->fresh || $config->stopOnError);
         $seeders = $this->filterSeeders($seeders, $config);
 
         usort($seeders, static fn (SeederInterface $a, SeederInterface $b): int => $a->getOrder() <=> $b->getOrder());
 
         if ($config->fresh) {
+            foreach ($seeders as $seeder) {
+                if ($seeder instanceof ArraySeederAdapter) {
+                    $seeder->validatePlan();
+                }
+            }
             $this->cleanData($seeders);
         }
 
         $results = [];
         foreach ($seeders as $seeder) {
             try {
-                $this->runSeeder($seeder, $onProgress);
+                $this->runSeeder($seeder, $onProgress, $config->stopOnError);
                 $results[] = ['type' => $seeder->getType(), 'success' => true];
             } catch (\Throwable $e) {
                 $results[] = ['type' => $seeder->getType(), 'success' => false, 'error' => $e->getMessage()];
@@ -53,11 +58,11 @@ class SeederRunner
         return $results;
     }
 
-    private function runSeeder(SeederInterface $seeder, ?callable $onProgress): void
+    private function runSeeder(SeederInterface $seeder, ?callable $onProgress, bool $stopOnError): void
     {
         if ($seeder instanceof ArraySeederAdapter && $seeder->hasCount()) {
             $seeder->setProgressCallback($onProgress);
-            $seeder->run();
+            $seeder->run($stopOnError);
 
             return;
         }

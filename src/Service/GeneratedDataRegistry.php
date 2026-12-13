@@ -32,6 +32,13 @@ class GeneratedDataRegistry
         return $items[array_rand($items)];
     }
 
+    public function discardLast(string $type, int $count): void
+    {
+        if ($count > 0) {
+            array_splice($this->data[$type], -$count);
+        }
+    }
+
     public function reset(): void
     {
         $this->data = [];

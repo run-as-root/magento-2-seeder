@@ -10,6 +10,8 @@ use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\TestFramework\Helper\Bootstrap;
 use PHPUnit\Framework\TestCase;
 use RunAsRoot\Seeder\Console\Command\SeedCommand;
+use RunAsRoot\Seeder\Console\Command\SeedCleanCommand;
+use RunAsRoot\Seeder\Console\Command\SeedStatusCommand;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /**
@@ -26,6 +28,48 @@ use Symfony\Component\Console\Tester\CommandTester;
  */
 final class SeedCommandSmokeTest extends TestCase
 {
+    public function test_preflight_and_run_cleanup_preserve_unrelated_customers(): void
+    {
+        $objects = Bootstrap::getObjectManager();
+        $seed = new CommandTester($objects->create(SeedCommand::class));
+        $clean = new CommandTester($objects->create(SeedCleanCommand::class));
+        $status = new CommandTester($objects->create(SeedStatusCommand::class));
+        $read = static function (?string $run = null) use ($status): array {
+            $options = ['--format' => 'json'];
+            if ($run !== null) {
+                $options['--run'] = $run;
+            }
+            self::assertSame(0, $status->execute($options));
+            return json_decode($status->getDisplay(), true, 512, JSON_THROW_ON_ERROR);
+        };
+        $before = $read();
+        $ids = [];
+        foreach ([61, 62] as $number) {
+            self::assertSame(0, $seed->execute(['--generate' => 'customer:2', '--seed' => (string) $number]));
+            self::assertSame(1, preg_match('/Run ID: ([a-f0-9]{32})/', $seed->getDisplay(), $matches));
+            $ids[] = $matches[1];
+        }
+        $after = $read();
+        self::assertSame($before['total']['customer'] + 4, $after['total']['customer']);
+        self::assertSame(2, $read($ids[0])['generated']['customer']);
+
+        foreach (['customer:typo', 'customer:1,order.invalid:1', 'customer:1,missing:1'] as $entry) {
+            self::assertNotSame(0, $seed->execute(['--generate' => $entry, '--fresh' => true]));
+            self::assertSame($after, $read());
+        }
+        self::assertSame(0, $seed->execute(['--generate' => 'order:8', '--dry-run' => true, '--fresh' => true]));
+        self::assertStringContainsString('category: 1 (dependency)', $seed->getDisplay());
+        self::assertStringContainsString('Customers (all accounts): ' . $after['total']['customer'], $seed->getDisplay());
+        self::assertSame(0, $clean->execute(['--run' => $ids[0], '--dry-run' => true]));
+        self::assertSame($after, $read());
+
+        self::assertSame(0, $clean->execute(['--run' => $ids[0]]));
+        self::assertSame(0, $read($ids[0])['generated']['customer']);
+        self::assertSame(2, $read($ids[1])['generated']['customer']);
+        self::assertSame(0, $clean->execute(['--run' => $ids[1]]));
+        self::assertSame($before, $read());
+    }
+
     public function test_generates_customers_and_products_deterministically(): void
     {
         $objectManager = Bootstrap::getObjectManager();

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RunAsRoot\Seeder\Console\Command;
 
 use RunAsRoot\Seeder\Service\GenerateRunConfig;
+use RunAsRoot\Seeder\Service\SeedInventory;
 use RunAsRoot\Seeder\Service\GenerateRunner;
 use RunAsRoot\Seeder\Service\ProgressReporter;
 use RunAsRoot\Seeder\Service\SeederRunConfig;
@@ -26,6 +27,7 @@ class SeedCommand extends Command
         private readonly GenerateRunner $generateRunner,
         private readonly Registry $registry,
         private readonly ProgressReporter $progressReporter,
+        private readonly ?SeedInventory $inventory = null,
     ) {
         parent::__construct();
     }
@@ -47,6 +49,7 @@ class SeedCommand extends Command
             InputOption::VALUE_REQUIRED,
             'Exclude specific seeder types (comma-separated, e.g. cms)'
         );
+        $this->addOption('dry-run', null, InputOption::VALUE_NONE, 'Preview a generation plan without writing');
         $this->addOption(
             'fresh',
             null,
@@ -93,8 +96,17 @@ class SeedCommand extends Command
         }
 
         $generateOption = $input->getOption('generate');
-        if ($generateOption !== null && $generateOption !== '') {
-            return $this->executeGenerate($input, $output);
+        if ($generateOption !== null) {
+            try {
+                return $this->executeGenerate($input, $output);
+            } catch (\InvalidArgumentException $exception) {
+                $output->writeln($exception->getMessage(), OutputInterface::OUTPUT_RAW);
+                return Command::FAILURE;
+            }
+        }
+        if ($input->getOption('dry-run')) {
+            $output->writeln('<error>Use --dry-run with --generate. File seeders can execute arbitrary code.</error>');
+            return Command::FAILURE;
         }
 
         $config = new SeederRunConfig(
@@ -105,11 +117,14 @@ class SeedCommand extends Command
         );
 
         if ($config->fresh) {
-            $output->writeln('<comment>Fresh mode: cleaning existing data...</comment>');
+            $output->writeln('<comment>Fresh mode: checking seeders before cleanup...</comment>');
         }
 
         try {
             $results = $this->runner->run($config, $this->progressReporter->asCallable());
+        } catch (\InvalidArgumentException $exception) {
+            $output->writeln($exception->getMessage(), OutputInterface::OUTPUT_RAW);
+            return Command::FAILURE;
         } finally {
             $this->progressReporter->finish();
         }
@@ -153,12 +168,27 @@ class SeedCommand extends Command
             stopOnError: (bool) $input->getOption('stop-on-error'),
         );
 
-        if ($config->fresh) {
-            $output->writeln('<comment>Fresh mode: cleaning existing data...</comment>');
+        if ($input->getOption('dry-run')) {
+            $plan = $this->generateRunner->plan($config);
+            $output->writeln('Dry run. No records will be changed.');
+            foreach ($plan as $type => $count) {
+                $source = isset($counts[$type]) ? 'requested' : 'dependency';
+                $output->writeln(sprintf('  %s: %d (%s)', $type, $count, $source));
+            }
+            if ($config->fresh && $this->inventory !== null) {
+                $output->writeln('Cleanup before generation (direct rows, excluding cascades):');
+                $types = array_map(static fn (string $key): string => explode('.', $key, 2)[0], array_keys($plan));
+                foreach (array_reverse(array_unique($types)) as $type) {
+                    foreach ($this->inventory->cleanupScope($type) as $scope => $rows) {
+                        $output->writeln(sprintf('  %s: %s', $scope, $rows));
+                    }
+                }
+            }
+            return Command::SUCCESS;
         }
 
+        $output->writeln(sprintf('Run ID: %s', $config->runId));
         $output->writeln(sprintf('<comment>Generating with locale: %s</comment>', $config->locale));
-
         try {
             $results = $this->generateRunner->run($config, $this->progressReporter->asCallable());
         } finally {
@@ -204,10 +234,16 @@ class SeedCommand extends Command
     {
         $counts = [];
         foreach (explode(',', $value) as $pair) {
-            $parts = explode(':', trim($pair));
-            if (count($parts) === 2) {
-                $counts[trim($parts[0])] = (int) trim($parts[1]);
+            $parts = array_map('trim', explode(':', $pair));
+            if (count($parts) !== 2 || $parts[0] === '' || !ctype_digit($parts[1])) {
+                throw new \InvalidArgumentException('Each --generate entry must be type:count with a positive integer.');
             }
+            [$type, $rawCount] = $parts;
+            $count = filter_var(ltrim($rawCount, '0'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($count === false || isset($counts[$type])) {
+                throw new \InvalidArgumentException("Invalid count or duplicate type in --generate: {$type}");
+            }
+            $counts[$type] = $count;
         }
 
         return $counts;
